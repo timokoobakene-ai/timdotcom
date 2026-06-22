@@ -4,70 +4,91 @@
 Create a modern, premium, business-oriented website for TimDotCom OÜ — an Estonian motorsport consulting and rally technology company. Single-page B2B marketing site that generates trust, explains services clearly, and converts rally organizers into leads. Dark premium motorsport design (red/white/black accents). English + Estonian language toggle.
 
 ## User Choices
-- Lead submissions stored in MongoDB only (email integration deferred)
-- Hero visual: abstract motorsport-themed graphic / animated canvas (no photo background)
+- Lead submissions stored in MongoDB only
+- Hero visual: abstract motorsport-themed graphic / animated canvas
 - Include stats strip (placeholder numbers)
-- English + Estonian language switcher (localStorage-persisted)
+- English + Estonian language switcher (default = Estonian)
+- Admin login + CMS to edit site texts and manage leads (username: `admin`, password: `AudiRS666!`)
 
 ## Architecture
-- **Backend**: FastAPI (`/app/backend/server.py`) — MongoDB `leads` collection. Endpoints: `GET /api/`, `POST /api/leads`, `GET /api/leads`. Lead model uses uuid + ISO datetime, validates with EmailStr.
-- **Frontend**: React 19 + CRA + Tailwind + shadcn/ui. Single-page (`/app/frontend/src/pages/Landing.jsx`). i18n via custom context (`/app/frontend/src/i18n.js`). Toast via `sonner`. Icons via `lucide-react`. Custom CSS in `App.css` (telemetry lines, ticker, pulse-dot, grid backdrop, giant-brand). Hero uses canvas-based particle/telemetry animation.
-- **Design**: Barlow Condensed (headings, uppercase), IBM Plex Sans (body), JetBrains Mono (labels/data). Signal red `#E60000` on `#0A0A0A`/`#111` surfaces. Sharp borders, no rounded corners.
+- **Backend**: FastAPI + MongoDB. Collections: `leads`, `admins`, `site_content`, `login_attempts`.
+  - Public: `GET /api/`, `POST /api/leads`, `GET /api/content`
+  - Auth: `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`
+  - Protected (Bearer JWT): `GET/DELETE /api/leads(/{id})`, `PUT /api/content`, `DELETE /api/content/{lang}`
+  - JWT HS256, 7-day exp, brute-force limit (8 fails / 15 min per IP+username)
+- **Frontend**: React 19 + react-router-dom v7 + Tailwind + shadcn/ui + sonner.
+  - Routes: `/` (Landing), `/admin/login` (AdminLogin), `/admin` (ProtectedRoute → Admin)
+  - Auth context stores token in `localStorage[tdc_token]`; axios interceptor adds Bearer header and auto-redirects to /admin/login on 401 inside /admin
+  - i18n loads `/api/content` on mount, deep-merges with defaults from `i18n.js`
+  - Admin content editor: generic JSON tree editor (`AdminFieldTree.jsx`) — pure-function recursion to avoid the visual-edits babel plugin infinite trace
+- **Design**: Barlow Condensed / IBM Plex Sans / JetBrains Mono. Signal red `#E60000` on `#0A0A0A` surfaces. Sharp borders, animated canvas hero, ticker, pulse dot, telemetry rails.
 
 ## Implemented (2026-06-22)
+### Landing page
 - Sticky glass navigation with EN/ET switcher and mobile drawer
 - Hero with animated canvas + ticker + side telemetry rails
-- Stats strip (4 KPIs)
-- Services bento grid (8 cards)
-- RallyLynx product section (sticky left column + 8 feature cards, dashboard mock)
-- Why-Choose section (6 cards)
-- Process vertical timeline (5 steps, alternating layout)
-- About section (image + 3 KPIs)
-- Contact lead form (6 fields) wired to `POST /api/leads`
-- Footer (links, contact, giant brand text)
+- Stats strip (4 KPIs), Services bento (8 cards), RallyLynx product (8 features), Why Choose (6 cards), Process timeline (5 steps), About, Contact form, Footer
 - SEO meta (title, description, og:* tags), Google Fonts preloaded
-- Patched craco.config.js to translate deprecated `webpack-dev-server` v4 options to v5 (compatibility shim — needed because installed webpack-dev-server is v5 while react-scripts 5 emits v4 options)
 
-## Tests (2026-06-22)
-- Backend: 9/9 passed — root, lead create/list, validation (missing fields, invalid email), persistence
-- Frontend: full Playwright pass — nav scroll, i18n persistence, CTAs, all section cards/steps render, form submit + persistence, mobile menu
+### Admin / CMS (iteration 2-3)
+- `/admin/login` page with JWT auth
+- `/admin` Control Room dashboard:
+  - **Content tab**: per-language (ET/EN) JSON editor with collapsible sections. Edit any string in nav/hero/stats/services/rallylynx/why/process/about/contact/footer (including arrays of items and ticker words). Save/Reset all + per-section reset.
+  - **Leads tab**: list, refresh, mailto link, delete.
+- Single admin seeded from env (`ADMIN_USERNAME`/`ADMIN_PASSWORD`); password auto-syncs to bcrypt hash on backend startup.
+- Brute-force protection.
+
+### Tooling fixes
+- Patched `craco.config.js` with webpack-dev-server v5 compatibility shim (translates `onAfterSetupMiddleware`/`https` v4 options).
+- Resolved Admin.jsx compile blocker by extracting recursive tree renderer into `AdminFieldTree.jsx` using pure-function recursion (not self-referencing JSX component) — avoids the visual-edits babel plugin overflow.
+
+## Tests
+- 2026-06-22 iteration 1: backend 9/9, frontend full pass (landing only)
+- 2026-06-22 iteration 2: backend 18/18; frontend blocked by compile error
+- 2026-06-22 iteration 3: backend 18/18; frontend 100% — full admin flow end-to-end verified (login, protected redirect, content edit + landing reflection, reset, leads tab + delete, logout)
 
 ## User Personas
-1. **Rally organizer** (small regional club) — needs reliable timing, registration and GPS for an upcoming event
-2. **Federation/championship organizer** — needs end-to-end ops, safety planning, professional reporting
-3. **Motorsport sponsor / partner** — visits to evaluate professionalism and trust
+1. **Rally organizer** (small regional club)
+2. **Federation/championship organizer**
+3. **Motorsport sponsor / partner**
+4. **Site owner** (admin — content editor + leads viewer)
 
 ## Core Requirements (static)
-- English + Estonian language
+- English + Estonian (default ET)
 - Dark premium motorsport aesthetic, red accent
-- Mobile responsive
-- SEO-friendly headings + metadata
-- Footer with company name "TimDotCom OÜ" and contact `info@timdotcom.ee`
+- Mobile responsive, SEO-friendly
+- Footer with company name and `info@timdotcom.ee`
 - Nav: Home, Services, RallyLynx, Process, About, Contact
+- Admin can edit any text and view leads
 
 ## Backlog
-### P0 (none — core complete)
-
-### P1 (suggested next)
-- Admin lead inbox UI (auth-gated) to browse and export leads
-- Email notifications on new lead (Resend / SendGrid) — gated by user choice
-- Replace placeholder stats with real numbers when available
-- Real RallyLynx product screenshots / video instead of stock image
+### P1
+- Email notification on new lead (Resend / SendGrid)
+- Replace placeholder stats + RallyLynx mock with real numbers/screenshots
+- Add CSV export of leads
+- Schema.org Organization JSON-LD + sitemap.xml + privacy policy
+- Per-section save (instead of saving entire language doc each time)
 
 ### P2
-- Case studies / events showcase section with logos
-- Blog / news section for SEO long-tail
-- Schema.org `Organization` JSON-LD
-- Cookie consent + privacy policy page
+- Case studies / events showcase with logos
+- Blog / news section for SEO
+- Cookie consent
 - Sitemap.xml + robots.txt
-- Animations: scroll-triggered reveal via IntersectionObserver
-- Add a downloadable rally event "operations checklist" PDF as a lead magnet
+- Scroll-triggered reveals
+- Lead-magnet downloadable PDF
+- Replace deprecated `on_event` with FastAPI lifespan; add TTL index on `login_attempts.ts`
 
 ## Files of Interest
-- `/app/backend/server.py` — API + Lead model
-- `/app/frontend/src/pages/Landing.jsx` — entire UI
-- `/app/frontend/src/i18n.js` — EN/ET translations + context
-- `/app/frontend/src/App.js`, `App.css`, `index.css` — shell + theme
-- `/app/frontend/craco.config.js` — webpack-dev-server v5 compatibility shim
-- `/app/frontend/public/index.html` — SEO meta + fonts
+- `/app/backend/server.py` — API, auth, CMS, lead, content endpoints
+- `/app/backend/.env` — `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`
+- `/app/frontend/src/pages/Landing.jsx` — public landing UI
+- `/app/frontend/src/pages/AdminLogin.jsx` — login page
+- `/app/frontend/src/pages/Admin.jsx` — admin dashboard (content + leads)
+- `/app/frontend/src/pages/AdminFieldTree.jsx` — recursive JSON content editor (pure-function recursion)
+- `/app/frontend/src/auth.js` — AuthProvider, ProtectedRoute, useAuth
+- `/app/frontend/src/api.js` — axios instance with Bearer interceptor
+- `/app/frontend/src/i18n.js` — defaults + content fetch + deep merge
+- `/app/frontend/src/App.js` — routes
+- `/app/frontend/craco.config.js` — webpack-dev-server v5 shim
+- `/app/memory/test_credentials.md` — admin login info
 - `/app/design_guidelines.json` — design source of truth

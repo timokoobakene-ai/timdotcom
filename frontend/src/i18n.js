@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useMemo } from "react";
+import React, { createContext, useContext, useState, useMemo, useEffect, useCallback } from "react";
+import { api } from "@/api";
 
-const translations = {
+export const defaultTranslations = {
   en: {
     nav: {
       home: "Home",
@@ -247,7 +248,25 @@ const translations = {
   },
 };
 
-const I18nContext = createContext({ lang: "et", t: translations.et, setLang: () => {} });
+const I18nContext = createContext({
+  lang: "et",
+  t: defaultTranslations.et,
+  setLang: () => {},
+  overrides: { en: {}, et: {} },
+  refreshContent: async () => {},
+});
+
+// Deep merge plain objects/arrays/strings — override wins for primitive values & arrays.
+const deepMerge = (base, override) => {
+  if (override === undefined || override === null) return base;
+  if (Array.isArray(base) || Array.isArray(override)) return override ?? base;
+  if (typeof base !== "object" || typeof override !== "object") return override;
+  const out = { ...base };
+  for (const key of Object.keys(override)) {
+    out[key] = deepMerge(base?.[key], override[key]);
+  }
+  return out;
+};
 
 export const I18nProvider = ({ children }) => {
   const [lang, setLang] = useState(() => {
@@ -256,6 +275,23 @@ export const I18nProvider = ({ children }) => {
     }
     return "et";
   });
+  const [overrides, setOverrides] = useState({ en: {}, et: {} });
+
+  const refreshContent = useCallback(async () => {
+    try {
+      const { data } = await api.get("/content");
+      setOverrides({
+        en: (data && data.en) || {},
+        et: (data && data.et) || {},
+      });
+    } catch (e) {
+      // Silent fall back to defaults
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshContent();
+  }, [refreshContent]);
 
   const value = useMemo(() => {
     const setLangPersist = (l) => {
@@ -264,8 +300,16 @@ export const I18nProvider = ({ children }) => {
         window.localStorage.setItem("tdc_lang", l);
       }
     };
-    return { lang, setLang: setLangPersist, t: translations[lang] || translations.en };
-  }, [lang]);
+    const base = defaultTranslations[lang] || defaultTranslations.en;
+    const merged = deepMerge(base, overrides[lang] || {});
+    return {
+      lang,
+      setLang: setLangPersist,
+      t: merged,
+      overrides,
+      refreshContent,
+    };
+  }, [lang, overrides, refreshContent]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 };

@@ -1,0 +1,35 @@
+{
+  "summary": "Iteration 3 — Admin.jsx compile fix verified. Full backend + frontend admin flow PASS. Backend: 18/18 pytest tests pass (login, /auth/me, leads protected GET/DELETE, public POST, content GET/PUT/DELETE with lang regex validation). Frontend: no 'Compiled with problems' overlay on /, /admin/login, or /admin. Admin login form renders, wrong creds (using 'nope' to avoid brute-forcing the real admin) show data-testid='login-error' with text 'Invalid username or password'. Correct creds (admin/AudiRS666!) redirect to /admin and store tdc_token. /admin redirect-when-unauthenticated works. Content editor shows default tab=content with ET (default) + EN toggles; section-toggle-hero opens hero with field-hero.title input. Edit→save-et→navigate to / shows the new marker text in the hero. reset-et (confirm dialog auto-accepted) reverts landing back to the default Estonian title. Leads tab loads, reload-leads works, delete-lead-{id} reduced count 6→5 (confirm dialog auto-accepted). admin-logout redirects to /admin/login and clears tdc_token from localStorage. No browser pageerror exceptions during any flow.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/auth/login (brute-force)", "issue": "Brute-force counter is keyed by IP+username — shared NAT/proxy could lock legit users at 8 fails/15min. Acceptable for single-admin app."},
+      {"endpoint": "/api/content/{lang} (DELETE)", "issue": "Returns 400 for invalid lang while PUT returns 422 via pydantic regex. Minor inconsistency."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "AdminFieldTree.jsx pure-function recursion fix is clean and resolves the visual-edits babel infinite trace — keep this pattern for any future recursive content tree.",
+    "Admin.jsx is still ~390 lines mixing ContentEditor + LeadsList + page shell — consider splitting LeadsList and ContentEditor into their own files for maintainability.",
+    "server.py: @app.on_event('startup'/'shutdown') is deprecated in FastAPI — migrate to lifespan context manager.",
+    "server.py: login_attempts collection grows unbounded — add a TTL index on 'ts' or periodic cleanup.",
+    "server.py /content DELETE returns 400 for invalid lang while PUT returns 422 — align to 422 for consistency."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (18/18)", "frontend": "100% (all admin flows verified end-to-end)"},
+  "test_credentials": "admin / AudiRS666! (from /app/memory/test_credentials.md) — verified working at both backend and frontend.",
+  "seed_data_creation": "Test wrote hero.title='ITER3_HERO_TEST' for lang=et via the admin UI, verified it on the landing page, then used the admin 'reset-et' (DELETE /api/content/et) to wipe overrides. No residual content overrides remain. One pre-existing lead was deleted during leads-tab testing (6 → 5).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend pytest at /app/backend/tests/backend_test.py is authoritative (18 tests). For the admin UI use these testids: admin-login-form, login-username, login-password, login-submit, login-error, tab-content, tab-leads, tab-lang-et/en, section-toggle-<key>, reset-section-<key>, field-<dot.path> (e.g., field-hero.title), save-et / save-en, reset-et / reset-en, reload-leads, delete-lead-{id}, admin-logout. Default landing language is 'et'. confirm() dialogs must be auto-accepted with page.on('dialog', lambda d: d.accept()). For negative login tests, use a non-existent username like 'nope' to avoid the 8-fails/15min lockout on the real 'admin' user.",
+  "rca of the issue": "Previous iteration's blocker (Admin.jsx self-recursive FieldNode crashing @emergentbase/visual-edits babel plugin) is fixed. Fix: recursion moved into /app/frontend/src/pages/AdminFieldTree.jsx as pure-function renderNode (not a self-referencing JSX component); the wrapper FieldTree is a one-shot component that calls renderNode once. Verified by: (1) no compile-error overlay anywhere; (2) webpack compiled successfully; (3) all admin flows (login, content edit/save/reset, leads list/delete, logout) execute without console errors."
+}

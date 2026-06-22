@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/auth";
 import { api } from "@/api";
 import { defaultTranslations, useI18n } from "@/i18n";
+import FieldTree from "@/pages/AdminFieldTree";
 import {
   ArrowLeft,
   LogOut,
@@ -43,109 +44,22 @@ const SECTION_LABELS = {
   footer: "Footer",
 };
 
-/* ---------- helpers ---------- */
 const deepClone = (v) => JSON.parse(JSON.stringify(v));
-
 const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
 
-/* ---------- generic recursive field editor ---------- */
-const FieldNode = ({ path, value, onChange, depth = 0 }) => {
-  const key = path[path.length - 1];
-
-  if (Array.isArray(value)) {
-    return (
-      <div className="space-y-3">
-        {value.map((arrItem, i) => (
-          <div key={i} className="border border-white/10 bg-black/40 p-4">
-            <div className="font-mono-tech text-[10px] text-[#E60000] mb-3">// ITEM {i + 1}</div>
-            <FieldNode
-              path={[...path, i]}
-              value={arrItem}
-              onChange={(newItem) => {
-                const next = [...value];
-                next[i] = newItem;
-                onChange(next);
-              }}
-              depth={depth + 1}
-            />
-          </div>
-        ))}
-      </div>
-    );
+function mergeDeep(base, override) {
+  if (override === undefined || override === null) return base;
+  if (Array.isArray(override)) return override;
+  if (!isObj(base) || !isObj(override)) return override;
+  const out = { ...base };
+  for (const k of Object.keys(override)) {
+    out[k] = mergeDeep(base?.[k], override[k]);
   }
-
-  if (isObj(value)) {
-    return (
-      <div className={depth === 0 ? "space-y-5" : "space-y-3 pl-3 border-l border-white/10"}>
-        {Object.entries(value).map(([k, v]) => (
-          <div key={k}>
-            {!isObj(v) && !Array.isArray(v) ? (
-              <label className="block">
-                <span className="font-mono-tech text-[10px] tracking-[0.2em] text-neutral-500 uppercase mb-1.5 block">
-                  {k}
-                </span>
-                <StringInput
-                  value={v}
-                  onChange={(nv) => onChange({ ...value, [k]: nv })}
-                  testid={[...path, k].join(".")}
-                />
-              </label>
-            ) : (
-              <div>
-                <div className="font-mono-tech text-[10px] tracking-[0.2em] text-neutral-400 uppercase mb-2 mt-1">
-                  ▸ {k}
-                </div>
-                <FieldNode
-                  path={[...path, k]}
-                  value={v}
-                  onChange={(nv) => onChange({ ...value, [k]: nv })}
-                  depth={depth + 1}
-                />
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  // primitive
-  return (
-    <StringInput
-      value={value}
-      onChange={onChange}
-      testid={path.join(".")}
-    />
-  );
-};
-
-const StringInput = ({ value, onChange, testid }) => {
-  const str = value == null ? "" : String(value);
-  const isLong = str.length > 80 || str.includes("\n");
-  if (isLong) {
-    return (
-      <textarea
-        data-testid={`field-${testid}`}
-        rows={Math.min(8, Math.max(2, Math.ceil(str.length / 80)))}
-        value={str}
-        onChange={(e) => onChange(e.target.value)}
-        className="tdc-input resize-y w-full text-sm leading-relaxed"
-      />
-    );
-  }
-  return (
-    <input
-      data-testid={`field-${testid}`}
-      type="text"
-      value={str}
-      onChange={(e) => onChange(e.target.value)}
-      className="tdc-input"
-    />
-  );
-};
+  return out;
+}
 
 /* ---------- Content editor (per language) ---------- */
-const ContentEditor = ({ lang }) => {
+function ContentEditor({ lang }) {
   const { refreshContent } = useI18n();
   const baseDefaults = defaultTranslations[lang];
   const [draft, setDraft] = useState(null);
@@ -158,7 +72,6 @@ const ContentEditor = ({ lang }) => {
     try {
       const { data } = await api.get("/content");
       const override = (data && data[lang]) || {};
-      // Merge override into defaults to get a fully-populated draft
       const merged = mergeDeep(deepClone(baseDefaults), override);
       setDraft(merged);
     } catch (e) {
@@ -175,7 +88,6 @@ const ContentEditor = ({ lang }) => {
   const save = async () => {
     setSaving(true);
     try {
-      // Send full merged content so we never lose a field
       await api.put("/content", { lang, content: draft });
       await refreshContent();
       toast.success(`Saved ${lang.toUpperCase()} content`);
@@ -205,9 +117,7 @@ const ContentEditor = ({ lang }) => {
   };
 
   if (loading || !draft)
-    return (
-      <div className="font-mono-tech text-xs text-neutral-500 py-8">// LOADING CONTENT…</div>
-    );
+    return <div className="font-mono-tech text-xs text-neutral-500 py-8">// LOADING CONTENT…</div>;
 
   return (
     <div className="space-y-4">
@@ -240,30 +150,33 @@ const ContentEditor = ({ lang }) => {
           const open = !!openSection[sectionKey];
           return (
             <div key={sectionKey} className="border border-white/10 bg-[#0F0F0F]">
-              <button
-                data-testid={`section-toggle-${sectionKey}`}
-                type="button"
-                onClick={() => setOpenSection((s) => ({ ...s, [sectionKey]: !s[sectionKey] }))}
-                className="w-full flex items-center justify-between px-5 py-4 hover:bg-white/5 transition-colors"
-              >
-                <span className="flex items-center gap-3">
-                  {open ? <ChevronDown className="w-4 h-4 text-[#E60000]" /> : <ChevronRight className="w-4 h-4 text-neutral-500" />}
+              <div className="w-full flex items-center justify-between px-5 py-4 hover:bg-white/5 transition-colors">
+                <button
+                  data-testid={`section-toggle-${sectionKey}`}
+                  type="button"
+                  onClick={() => setOpenSection((s) => ({ ...s, [sectionKey]: !s[sectionKey] }))}
+                  className="flex items-center gap-3 text-left flex-1"
+                >
+                  {open ? (
+                    <ChevronDown className="w-4 h-4 text-[#E60000]" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 text-neutral-500" />
+                  )}
                   <span className="font-display text-xl">{SECTION_LABELS[sectionKey] || sectionKey}</span>
                   <span className="font-mono-tech text-[10px] text-neutral-500">/ {sectionKey}</span>
-                </span>
-                <span
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    resetSection(sectionKey);
-                  }}
+                </button>
+                <button
+                  data-testid={`reset-section-${sectionKey}`}
+                  type="button"
+                  onClick={() => resetSection(sectionKey)}
                   className="font-mono-tech text-[10px] text-neutral-500 hover:text-[#E60000] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" /> RESET SECTION
-                </span>
-              </button>
+                </button>
+              </div>
               {open && (
                 <div className="px-5 pb-6 pt-2 border-t border-white/10">
-                  <FieldNode
+                  <FieldTree
                     path={[sectionKey]}
                     value={draft[sectionKey]}
                     onChange={(nv) => setDraft({ ...draft, [sectionKey]: nv })}
@@ -276,22 +189,10 @@ const ContentEditor = ({ lang }) => {
       </div>
     </div>
   );
-};
-
-/* ---------- Local deep merge ---------- */
-function mergeDeep(base, override) {
-  if (override === undefined || override === null) return base;
-  if (Array.isArray(override)) return override;
-  if (!isObj(base) || !isObj(override)) return override;
-  const out = { ...base };
-  for (const k of Object.keys(override)) {
-    out[k] = mergeDeep(base?.[k], override[k]);
-  }
-  return out;
 }
 
 /* ---------- Leads list ---------- */
-const LeadsList = () => {
+function LeadsList() {
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -346,17 +247,12 @@ const LeadsList = () => {
       ) : (
         <div className="space-y-3">
           {leads.map((l) => (
-            <div
-              key={l.id}
-              data-testid={`lead-${l.id}`}
-              className="border border-white/10 bg-[#0F0F0F] p-5"
-            >
+            <div key={l.id} data-testid={`lead-${l.id}`} className="border border-white/10 bg-[#0F0F0F] p-5">
               <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
                 <div>
                   <div className="font-display text-xl">{l.name}</div>
                   <div className="font-mono-tech text-[10px] text-neutral-400 mt-1">
-                    {l.organization || "—"} · {l.country || "—"} ·{" "}
-                    {l.event_name || "no event"}
+                    {l.organization || "—"} · {l.country || "—"} · {l.event_name || "no event"}
                   </div>
                 </div>
                 <div className="text-right">
@@ -387,7 +283,7 @@ const LeadsList = () => {
       )}
     </div>
   );
-};
+}
 
 /* ---------- Admin page ---------- */
 export default function Admin() {

@@ -247,14 +247,14 @@ const translations = {
   },
 };
 
-const I18nContext = createContext({ lang: "en", t: translations.en, setLang: () => {} });
+const I18nContext = createContext({ lang: "et", t: translations.et, setLang: () => {} });
 
 export const I18nProvider = ({ children }) => {
   const [lang, setLang] = useState(() => {
     if (typeof window !== "undefined") {
-      return window.localStorage.getItem("tdc_lang") || "en";
+      return window.localStorage.getItem("tdc_lang") || "et";
     }
-    return "en";
+    return "et";
   });
 
   const value = useMemo(() => {

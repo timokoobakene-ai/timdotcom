@@ -1,34 +1,143 @@
-.App-logo {
-    height: 40vmin;
-    pointer-events: none;
+.App {
+  font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .App-logo {
-        animation: App-logo-spin infinite 20s linear;
-    }
+/* Heading util */
+.font-display {
+  font-family: "Barlow Condensed", "Inter", sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  line-height: 0.95;
 }
 
-.App-header {
-    background-color: #0f0f10;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    font-size: calc(10px + 2vmin);
-    color: white;
+.font-mono-tech {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
 }
 
-.App-link {
-    color: #61dafb;
+/* Hero canvas backdrop layers */
+.hero-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse at center, black 40%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse at center, black 40%, transparent 80%);
 }
 
-@keyframes App-logo-spin {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
+.scanline::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.02) 0px,
+    rgba(255, 255, 255, 0.02) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  pointer-events: none;
+}
+
+/* Telemetry line animation */
+@keyframes raceLine {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+.race-line {
+  position: absolute;
+  height: 1px;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, #E60000, transparent);
+  animation: raceLine 4s linear infinite;
+}
+
+@keyframes ticker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.ticker-track {
+  animation: ticker 30s linear infinite;
+}
+
+@keyframes pulseDot {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(230, 0, 0, 0.6); }
+  50% { box-shadow: 0 0 0 8px rgba(230, 0, 0, 0); }
+}
+.pulse-dot {
+  animation: pulseDot 1.6s ease-out infinite;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-up {
+  animation: fadeUp 600ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+/* Card hover red border */
+.tdc-card {
+  background: #111111;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition:
+    border-color 200ms cubic-bezier(0.25, 1, 0.5, 1),
+    transform 200ms cubic-bezier(0.25, 1, 0.5, 1),
+    background-color 200ms ease;
+}
+.tdc-card:hover {
+  border-color: rgba(230, 0, 0, 0.55);
+  transform: translateY(-2px);
+  background: #141414;
+}
+
+/* Input style override (terminal feel) */
+.tdc-input {
+  background: #0A0A0A;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: #fff;
+  padding: 14px 16px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  width: 100%;
+  border-radius: 0;
+  transition: border-color 200ms ease, background 200ms ease;
+}
+.tdc-input:focus {
+  outline: none;
+  border-color: #E60000;
+  background: #111;
+}
+.tdc-input::placeholder {
+  color: #525252;
+}
+
+/* Marquee giant footer text */
+.giant-brand {
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 800;
+  font-size: clamp(64px, 16vw, 280px);
+  line-height: 0.85;
+  letter-spacing: -0.04em;
+  background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Diagonal red stripe accent */
+.red-stripe {
+  background: repeating-linear-gradient(
+    -45deg,
+    #E60000 0 12px,
+    #1A0000 12px 24px
+  );
+}
+
+/* Smooth scroll anchor offset for fixed nav */
+section[id] {
+  scroll-margin-top: 84px;
 }

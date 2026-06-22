@@ -61,6 +61,36 @@ let webpackConfig = {
 };
 
 webpackConfig.devServer = (devServerConfig) => {
+  // Compatibility shim: react-scripts 5 was written for webpack-dev-server v4,
+  // but v5 is installed. Translate the deprecated/removed options.
+  const onBefore = devServerConfig.onBeforeSetupMiddleware;
+  const onAfter = devServerConfig.onAfterSetupMiddleware;
+  if (onBefore || onAfter) {
+    delete devServerConfig.onBeforeSetupMiddleware;
+    delete devServerConfig.onAfterSetupMiddleware;
+    const prevSetup = devServerConfig.setupMiddlewares;
+    devServerConfig.setupMiddlewares = (middlewares, devServer) => {
+      if (onBefore) onBefore(devServer);
+      const result = prevSetup ? prevSetup(middlewares, devServer) : middlewares;
+      if (onAfter) onAfter(devServer);
+      return result;
+    };
+  }
+
+  // `https` is replaced by `server` in v5
+  if (devServerConfig.https !== undefined) {
+    const httpsVal = devServerConfig.https;
+    delete devServerConfig.https;
+    if (httpsVal) {
+      devServerConfig.server = typeof httpsVal === "object" ? { type: "https", options: httpsVal } : "https";
+    }
+  }
+
+  // Drop other removed v4 options if present
+  ["public", "sockHost", "sockPath", "sockPort", "useLocalIp"].forEach((k) => {
+    if (k in devServerConfig) delete devServerConfig[k];
+  });
+
   // Add health check endpoints if enabled
   if (config.enableHealthCheck && setupHealthEndpoints && healthPluginInstance) {
     const originalSetupMiddlewares = devServerConfig.setupMiddlewares;
